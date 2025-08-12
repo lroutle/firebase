@@ -11,7 +11,7 @@ export default {
     extend: {
       fontFamily: {
         body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
+        headline: ['"Space Grotesk"', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
@@ -88,10 +88,19 @@ export default {
             height: '0',
           },
         },
+        flicker: {
+          '0%, 18%, 22%, 25%, 53%, 57%, 100%': {
+            opacity: '1',
+          },
+          '20%, 24%, 55%': {
+            opacity: '0.4',
+          }
+        }
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        flicker: 'flicker 1.5s infinite alternate',
       },
     },
   },
