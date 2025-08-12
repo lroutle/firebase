@@ -6,6 +6,8 @@ import { PlayerIcon, AlienIcon, ShieldBlock } from '@/components/game/icons';
 import { useGameSounds } from '@/hooks/use-game-sounds';
 import * as C from '@/lib/game-constants';
 
+type GameStatus = 'playing' | 'level-up' | 'game-over' | 'life-lost';
+
 const initialState: GameState = {
   player: { x: C.BOARD_WIDTH / 2 - C.PLAYER_WIDTH / 2 },
   aliens: [],
@@ -19,9 +21,10 @@ const initialState: GameState = {
   shotsHit: 0,
   isPlayerHit: false,
   playerHitTime: 0,
+  gameStatus: 'playing',
 };
 
-function createInitialState(level: number, settings: GameProps['settings']): GameState {
+function createInitialState(level: number): GameState {
   const shields = Array.from({ length: 4 }, (_, i) => ({
     x: (C.BOARD_WIDTH / 5) * (i + 1) - C.SHIELD_WIDTH / 2,
     y: C.SHIELD_Y_POSITION,
@@ -29,7 +32,7 @@ function createInitialState(level: number, settings: GameProps['settings']): Gam
   }));
 
   const aliens = [];
-  const alienRows = C.ALIEN_ROWS + Math.min(Math.floor(level/3), 2); // Add more rows on higher levels
+  const alienRows = C.ALIEN_ROWS + Math.min(Math.floor(level/3), 2);
   for (let row = 0; row < alienRows; row++) {
     for (let col = 0; col < C.ALIEN_COLS; col++) {
       aliens.push({
@@ -40,27 +43,25 @@ function createInitialState(level: number, settings: GameProps['settings']): Gam
     }
   }
 
-  return { ...initialState, shields, aliens };
+  return { ...initialState, shields, aliens, gameStatus: 'playing' };
 }
 
 function gameReducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'RESET':
-      return createInitialState(action.level, action.settings);
+        return createInitialState(action.level);
     case 'TICK':
+      if (state.gameStatus !== 'playing') return state;
+
       if (state.isPlayerHit) {
         if (state.time > state.playerHitTime + C.PLAYER_HIT_TIMEOUT) {
-          action.onLifeChange(action.lives - 1);
-          if (action.lives - 1 <= 0) {
-            action.onGameOver(state.score);
-            return state;
-          }
-          return {
-            ...state,
-            isPlayerHit: false,
-            player: { x: C.BOARD_WIDTH / 2 - C.PLAYER_WIDTH / 2 },
-            lasers: state.lasers.filter(l => l.type === 'player'),
-          };
+            return {
+                ...state,
+                isPlayerHit: false,
+                player: { x: C.BOARD_WIDTH / 2 - C.PLAYER_WIDTH / 2 },
+                lasers: state.lasers.filter(l => l.type === 'player'),
+                gameStatus: 'life-lost',
+            };
         }
         return { ...state, time: state.time + 1 };
       }
@@ -71,7 +72,6 @@ function gameReducer(state: GameState, action: Action): GameState {
       
       const moveAmount = C.ALIEN_MOVE_SPEED * action.settings.gameSpeedMultiplier;
 
-      // Move Aliens
       let wallHit = false;
       const newAliens = aliens.map(alien => {
         const newX = alien.x + (alienDirection === 'right' ? moveAmount : -moveAmount);
@@ -86,7 +86,6 @@ function gameReducer(state: GameState, action: Action): GameState {
         newAliens.forEach(a => a.y += C.ALIEN_DROP_SPEED);
       }
       
-      // Alien Firing
       const fireRate = (C.ALIEN_FIRE_RATE / action.settings.enemyFireRateMultiplier) / (action.level * 0.5 + 1);
       if (Math.random() < fireRate && newAliens.length > 0) {
         const firingAlien = newAliens[Math.floor(Math.random() * newAliens.length)];
@@ -98,7 +97,6 @@ function gameReducer(state: GameState, action: Action): GameState {
         action.sounds.playAlienShootSound();
       }
 
-      // Move Lasers & Collision Detection
       const remainingLasers: GameState['lasers'] = [];
       for (const laser of lasers) {
         laser.y += laser.type === 'player' ? -C.LASER_SPEED : C.LASER_SPEED;
@@ -126,7 +124,6 @@ function gameReducer(state: GameState, action: Action): GameState {
           }
         }
 
-        // Shield collision
         for(const shield of shields) {
             if (laser.y > shield.y && laser.y < shield.y + C.SHIELD_HEIGHT) {
                 const pixelX = Math.floor(((laser.x - shield.x) / C.SHIELD_WIDTH) * C.SHIELD_GRID_WIDTH);
@@ -143,13 +140,11 @@ function gameReducer(state: GameState, action: Action): GameState {
         if (laserAlive) remainingLasers.push(laser);
       }
 
-      // Check win/loss
       if (newAliens.length === 0) {
-        const accuracy = newState.shotsFired > 0 ? newState.shotsHit / newState.shotsFired : 0;
-        action.onLevelUp(action.level, action.lives, 0, accuracy);
+        return { ...newState, gameStatus: 'level-up', aliens: newAliens, lasers: remainingLasers, shields, score, shotsHit };
       }
       if (newAliens.some(a => a.y + C.ALIEN_HEIGHT >= C.PLAYER_Y_POSITION)) {
-        action.onGameOver(score);
+        return { ...newState, gameStatus: 'game-over', aliens: newAliens, lasers: remainingLasers, shields, score, shotsHit };
       }
 
       return { ...newState, aliens: newAliens, alienDirection, lasers: remainingLasers, shields, score, shotsHit };
@@ -171,7 +166,7 @@ function gameReducer(state: GameState, action: Action): GameState {
 }
 
 export default function GameBoard({ onScoreChange, onLifeChange, onGameOver, onPauseToggle, onLevelUp, isPaused, settings, level, lives }: GameProps) {
-  const [state, dispatch] = useReducer(gameReducer, createInitialState(level, settings));
+  const [state, dispatch] = useReducer(gameReducer, createInitialState(level));
   const keysPressed = useRef<Record<string, boolean>>({});
   const sounds = useGameSounds();
 
@@ -180,19 +175,45 @@ export default function GameBoard({ onScoreChange, onLifeChange, onGameOver, onP
   }, [state.score, onScoreChange]);
 
   useEffect(() => {
-    dispatch({ type: 'RESET', level, settings, sounds, onLifeChange, onGameOver, onLevelUp, lives });
-  }, [level, settings, lives]);
+    dispatch({ type: 'RESET', level, settings, sounds });
+  }, [level, settings]);
+
+  useEffect(() => {
+    if (isPaused || state.gameStatus === 'playing') return;
+
+    switch (state.gameStatus) {
+        case 'level-up': {
+            const accuracy = state.shotsFired > 0 ? state.shotsHit / state.shotsFired : 0;
+            onLevelUp(level, lives, 0, accuracy);
+            break;
+        }
+        case 'game-over': {
+            onGameOver(state.score);
+            break;
+        }
+        case 'life-lost': {
+            onLifeChange(lives - 1);
+            if (lives - 1 <= 0) {
+                onGameOver(state.score);
+            } else {
+                 dispatch({ type: 'RESET', level, settings, sounds });
+            }
+            break;
+        }
+    }
+  }, [state.gameStatus, onLevelUp, onGameOver, onLifeChange, isPaused, level, lives, state.score, state.shotsFired, state.shotsHit, settings, sounds]);
+
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     keysPressed.current[e.key] = true;
     if (e.key === ' ') {
       e.preventDefault();
-      dispatch({ type: 'SHOOT', sounds, onLifeChange, onGameOver, onLevelUp, lives, level, settings });
+      dispatch({ type: 'SHOOT', sounds, settings, level });
     }
     if (e.key === 'Escape' || e.key === 'p') {
       onPauseToggle(!isPaused);
     }
-  }, [isPaused, onPauseToggle, sounds, lives, level, settings]);
+  }, [isPaused, onPauseToggle, sounds, level, settings]);
 
   const handleKeyUp = useCallback((e: KeyboardEvent) => {
     keysPressed.current[e.key] = false;
@@ -219,14 +240,14 @@ export default function GameBoard({ onScoreChange, onLifeChange, onGameOver, onP
         dispatch({ type: 'MOVE_PLAYER', dx: C.PLAYER_SPEED });
       }
 
-      dispatch({ type: 'TICK', settings, lives, level, onLifeChange, onGameOver, onLevelUp, sounds });
+      dispatch({ type: 'TICK', settings, lives, level, sounds });
 
       animationFrameId = requestAnimationFrame(gameLoop);
     };
 
     animationFrameId = requestAnimationFrame(gameLoop);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isPaused, settings, lives, level, onLifeChange, onGameOver, onLevelUp, sounds]);
+  }, [isPaused, settings, lives, level, sounds]);
 
 
   return (

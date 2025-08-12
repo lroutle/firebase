@@ -27,6 +27,8 @@ export interface Explosion extends Position {
   time: number;
 }
 
+export type GameStatus = 'playing' | 'level-up' | 'game-over' | 'life-lost';
+
 export interface GameState {
   player: Player;
   aliens: Alien[];
@@ -40,6 +42,7 @@ export interface GameState {
   shotsHit: number;
   isPlayerHit: boolean;
   playerHitTime: number;
+  gameStatus: GameStatus;
 }
 
 export interface GameSettings {
@@ -61,7 +64,7 @@ export interface GameProps {
 }
 
 export type Action =
-  | { type: 'TICK', settings: GameSettings, lives: number, level: number, sounds: ReturnType<typeof useGameSounds>, onLifeChange: GameProps['onLifeChange'], onGameOver: GameProps['onGameOver'], onLevelUp: GameProps['onLevelUp'] }
+  | { type: 'TICK', settings: GameSettings, lives: number, level: number, sounds: ReturnType<typeof useGameSounds> }
   | { type: 'MOVE_PLAYER', dx: number }
-  | { type: 'SHOOT', settings: GameSettings, lives: number, level: number, sounds: ReturnType<typeof useGameSounds>, onLifeChange: GameProps['onLifeChange'], onGameOver: GameProps['onGameOver'], onLevelUp: GameProps['onLevelUp'] }
-  | { type: 'RESET', level: number, settings: GameSettings, sounds: ReturnType<typeof useGameSounds>, onLifeChange: GameProps['onLifeChange'], onGameOver: GameProps['onGameOver'], onLevelUp: GameProps['onLevelUp'], lives: number };
+  | { type: 'SHOOT', settings: GameSettings, level: number, sounds: ReturnType<typeof useGameSounds> }
+  | { type: 'RESET', level: number, settings: GameSettings, sounds: ReturnType<typeof useGameSounds> };
