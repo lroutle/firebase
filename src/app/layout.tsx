@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster"
 export const metadata: Metadata = {
   title: 'Nebula Defender',
   description: 'A retro-style space invaders game.',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({
