@@ -48,6 +48,34 @@ function createInitialState(level: number): GameState {
 
 function gameReducer(state: GameState, action: Action): GameState {
   switch (action.type) {
+    case 'RESET_LEVEL':
+      const newAliensList = [];
+      const alienRowsForLevel = C.ALIEN_ROWS + Math.min(Math.floor(action.level / 3), 2);
+      for (let row = 0; row < alienRowsForLevel; row++) {
+        for (let col = 0; col < C.ALIEN_COLS; col++) {
+          newAliensList.push({
+            x: col * (C.ALIEN_WIDTH + C.ALIEN_SPACING) + C.ALIEN_X_OFFSET,
+            y: row * (C.ALIEN_HEIGHT + C.ALIEN_SPACING) + C.ALIEN_Y_OFFSET,
+            type: (row % 3) + 1,
+          });
+        }
+      }
+      return {
+        ...state,
+        aliens: newAliensList,
+        gameStatus: 'playing',
+        isPlayerHit: false,
+        lasers: [],
+        player: { x: C.BOARD_WIDTH / 2 - C.PLAYER_WIDTH / 2 },
+      };
+    case 'RESET_PLAYER':
+        return {
+            ...state,
+            isPlayerHit: false,
+            player: { x: C.BOARD_WIDTH / 2 - C.PLAYER_WIDTH / 2 },
+            lasers: state.lasers.filter(l => l.type === 'player'),
+            gameStatus: 'playing',
+        };
     case 'RESET':
         return createInitialState(action.level);
     case 'TICK':
@@ -143,7 +171,7 @@ function gameReducer(state: GameState, action: Action): GameState {
       if (newAliens.length === 0) {
         return { ...newState, gameStatus: 'level-up', aliens: newAliens, lasers: remainingLasers, shields, score, shotsHit };
       }
-      if (newAliens.some(a => a.y + C.ALIEN_HEIGHT >= C.PLAYER_Y_POSITION)) {
+      if (newAliens.some(a => a.y + C.ALIEN_HEIGHT >= C.SHIELD_Y_POSITION + C.SHIELD_HEIGHT)) {
         return { ...newState, gameStatus: 'game-over', aliens: newAliens, lasers: remainingLasers, shields, score, shotsHit };
       }
 
@@ -175,32 +203,38 @@ export default function GameBoard({ onScoreChange, onLifeChange, onGameOver, onP
   }, [state.score, onScoreChange]);
 
   useEffect(() => {
-    dispatch({ type: 'RESET', level, settings, sounds });
+    dispatch({ type: 'RESET_LEVEL', level, settings, sounds });
   }, [level, settings]);
 
   useEffect(() => {
-    if (isPaused || state.gameStatus === 'playing') return;
+    if (isPaused) return;
 
-    switch (state.gameStatus) {
-        case 'level-up': {
-            const accuracy = state.shotsFired > 0 ? state.shotsHit / state.shotsFired : 0;
-            onLevelUp(level, lives, 0, accuracy);
-            break;
-        }
-        case 'game-over': {
-            onGameOver(state.score);
-            break;
-        }
-        case 'life-lost': {
-            onLifeChange(lives - 1);
-            if (lives - 1 <= 0) {
-                onGameOver(state.score);
-            } else {
-                 dispatch({ type: 'RESET', level, settings, sounds });
+    const timeoutId = setTimeout(() => {
+        if (state.gameStatus === 'playing') return;
+
+        switch (state.gameStatus) {
+            case 'level-up': {
+                const accuracy = state.shotsFired > 0 ? state.shotsHit / state.shotsFired : 0;
+                onLevelUp(level, lives, 0, accuracy);
+                break;
             }
-            break;
+            case 'game-over': {
+                onGameOver(state.score);
+                break;
+            }
+            case 'life-lost': {
+                onLifeChange(lives - 1);
+                if (lives - 1 <= 0) {
+                    onGameOver(state.score);
+                } else {
+                     dispatch({ type: 'RESET_PLAYER', level, settings, sounds });
+                }
+                break;
+            }
         }
-    }
+    }, 100);
+
+    return () => clearTimeout(timeoutId);
   }, [state.gameStatus, onLevelUp, onGameOver, onLifeChange, isPaused, level, lives, state.score, state.shotsFired, state.shotsHit, settings, sounds]);
 
 

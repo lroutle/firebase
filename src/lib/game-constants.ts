@@ -33,7 +33,7 @@ export const SHIELD_HEIGHT = 66;
 export const SHIELD_Y_POSITION = PLAYER_Y_POSITION - 100;
 export const SHIELD_GRID_WIDTH = 11;
 export const SHIELD_GRID_HEIGHT = 9;
-export const SHIELD_PIXEL_SIZE = SHIELD_WIDTH / SHIELD_GRID_WIDTH;
+export const SHIELD_PIXEL_SIZE = 8;
 export const SHIELD_PIXEL_HEALTH = 4;
 
 // Explosion settings

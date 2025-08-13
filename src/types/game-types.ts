@@ -67,4 +67,6 @@ export type Action =
   | { type: 'TICK', settings: GameSettings, lives: number, level: number, sounds: ReturnType<typeof useGameSounds> }
   | { type: 'MOVE_PLAYER', dx: number }
   | { type: 'SHOOT', settings: GameSettings, level: number, sounds: ReturnType<typeof useGameSounds> }
-  | { type: 'RESET', level: number, settings: GameSettings, sounds: ReturnType<typeof useGameSounds> };
+  | { type: 'RESET', level: number, settings: GameSettings, sounds: ReturnType<typeof useGameSounds> }
+  | { type: 'RESET_LEVEL', level: number, settings: GameSettings, sounds: ReturnType<typeof useGameSounds> }
+  | { type: 'RESET_PLAYER', level: number, settings: GameSettings, sounds: ReturnType<typeof useGameSounds> };

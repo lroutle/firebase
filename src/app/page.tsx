@@ -107,9 +107,11 @@ export default function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-background text-foreground font-body p-4">
       <div className="relative w-full max-w-4xl mx-auto aspect-[4/3] border-4 border-primary/50 rounded-lg shadow-2xl shadow-primary/20 bg-black flex flex-col items-center justify-center overflow-hidden">
         <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-20"></div>
-        <h1 className="font-headline text-4xl md:text-6xl font-bold text-primary text-glow absolute top-4 md:top-8 z-20">
-          NEBULA DEFENDER
-        </h1>
+        {status !== 'playing' && status !== 'paused' && (
+          <h1 className="font-headline text-4xl md:text-6xl font-bold text-primary text-glow absolute top-4 md:top-8 z-20">
+            NEBULA DEFENDER
+          </h1>
+        )}
         {renderGameStatus()}
       </div>
     </main>
